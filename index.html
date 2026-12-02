@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台股買賣損益＆目標賣出價計算機</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --result-bg: #f8fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", sans-serif;
+      font-size: 17px;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 620px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: 24px;
+      text-align: center;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .mode-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 6px;
+      cursor: pointer;
+      font-size: 17px;
+    }
+
+    .mode-option input[type="radio"] {
+      margin-top: 4px;
+      transform: scale(1.25);
+      cursor: pointer;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .field input,
+    .field select {
+      height: 42px;
+      padding: 6px 12px;
+      font-size: 17px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .field input:focus,
+    .field select:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+
+    .hint {
+      grid-column: 1 / -1;
+      font-size: 15px;
+      color: var(--muted);
+      margin-top: -2px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    button {
+      height: 44px;
+      padding: 0 18px;
+      font-size: 17px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      flex: 1;
+      min-width: 140px;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: #f3f4f6;
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: #e5e7eb;
+    }
+
+    .btn-exit {
+      background: #fef2f2;
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    .btn-exit:hover {
+      background: #fee2e2;
+    }
+
+    .result-box {
+      background: var(--result-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      min-height: 170px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 16px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+    }
+
+    .pos {
+      color: var(--success);
+      font-weight: 700;
+    }
+
+    .neg {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    @media (max-width: 540px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>台股買賣損益＆目標賣出價計算機</h1>
+
+    <div class="card">
+      <div class="card-title">1. 選擇計算模式</div>
+      <label class="mode-option">
+        <input type="radio" name="mode" value="pnl" checked onchange="onModeChange()" />
+        <span>算買賣淨損益（輸入買入價＋賣出價 → 算賺賠與 %）</span>
+      </label>
+      <label class="mode-option">
+        <input type="radio" name="mode" value="target" onchange="onModeChange()" />
+        <span>算目標賣出價（輸入買入價＋想淨賺多少 → 反推賣出價與 %）</span>
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-title">2. 輸入交易資訊（任一欄位輸入 done 可關閉分頁）</div>
+      <div class="form-grid" id="formGrid">
+        <div class="field">
+          <label for="buyPrice">買入價（元）</label>
+          <input id="buyPrice" type="text" inputmode="decimal" placeholder="例如 100" />
+        </div>
+
+        <div class="field">
+          <label id="secondLabel" for="secondValue">賣出價（元）</label>
+          <input id="secondValue" type="text" inputmode="decimal" placeholder="例如 105" />
+        </div>
+
+        <div class="field">
+          <label for="shares">股數（1張＝1000）</label>
+          <input id="shares" type="text" inputmode="numeric" value="1000" />
+        </div>
+
+        <div class="field">
+          <label for="discount">手續費折數（如 0.6）</label>
+          <input id="discount" type="text" inputmode="decimal" value="0.6" />
+        </div>
+
+        <div class="field">
+          <label for="minFee">單筆最低手續費（元）</label>
+          <input id="minFee" type="text" inputmode="numeric" value="20" />
+        </div>
+
+        <div class="field">
+          <label for="assetType">標的類型</label>
+          <select id="assetType">
+            <option value="stock" selected>stock（一般股票 0.3%）</option>
+            <option value="day_trade">day_trade（現股當沖 0.15%）</option>
+            <option value="etf">etf（一般 ETF 0.1%）</option>
+          </select>
+        </div>
+
+        <div class="hint">
+          手續費公定費率 0.1425% × 折數（無條件捨去，未達低消以最低手續費計）；證交稅僅於賣出收取。
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn-primary" type="button" onclick="calculate()">開始計算</button>
+        <button class="btn-secondary" type="button" onclick="clearInputs()">清除重填</button>
+        <button class="btn-exit" type="button" onclick="closeApp()">結束 (done)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">3. 計算結果</div>
+      <div id="resultBox" class="result-box">請輸入買入價與賣出價（或目標淨利），再按「開始計算」或 Enter。</div>
+    </div>
+  </div>
+
+  <script>
+    const TAX_RATES = {
+      stock: 0.003,
+      day_trade: 0.0015,
+      etf: 0.001,
+    };
+
+    function calcFee(amount, feeRate = 0.001425, discount = 0.6, minFee = 20) {
+      return Math.max(minFee, Math.floor(amount * feeRate * discount));
+    }
+
+    function calcTax(sellAmount, assetType = "stock") {
+      return Math.floor(sellAmount * TAX_RATES[assetType]);
+    }
+
+    function getMode() {
+      return document.querySelector('input[name="mode"]:checked').value;
+    }
+
+    function onModeChange() {
+      const mode = getMode();
+      const label = document.getElementById("secondLabel");
+      const input = document.getElementById("secondValue");
+      if (mode === "pnl") {
+        label.textContent = "賣出價（元）";
+        input.placeholder = "例如 105";
+      } else {
+        label.textContent = "想淨賺多少（元）";
+        input.placeholder = "例如 5000（保本填 0）";
+      }
+    }
+
+    function fmtNum(n, dec = 2) {
+      return Number(n).toLocaleString("zh-Hant", {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec,
+      });
+    }
+
+    function fmtSigned(n, dec = 2) {
+      const sign = n > 0 ? "+" : "";
+      return `${sign}${fmtNum(n, dec)}`;
+    }
+
+    function calculateStockPnl(buyPrice, sellPrice, shares, feeRate, discount, minFee, assetType) {
+      const buyAmount = buyPrice * shares;
+      const sellAmount = sellPrice * shares;
+
+      const buyFee = calcFee(buyAmount, feeRate, discount, minFee);
+      const sellFee = calcFee(sellAmount, feeRate, discount, minFee);
+      const tax = calcTax(sellAmount, assetType);
+
+      const totalCost = buyFee + sellFee + tax;
+      const grossPnl = sellAmount - buyAmount;
+      const netPnl = grossPnl - totalCost;
+
+      const totalBuyOutlay = buyAmount + buyFee;
+      const netRoiPct = totalBuyOutlay ? (netPnl / totalBuyOutlay) * 100 : 0;
+      const priceChangePct = buyPrice ? ((sellPrice - buyPrice) / buyPrice) * 100 : 0;
+
+      return {
+        buyAmount,
+        sellAmount,
+        buyFee,
+        sellFee,
+        tax,
+        totalCost,
+        grossPnl,
+        netPnl,
+        netRoiPct,
+        priceChangePct,
+      };
+    }
+
+    function findTargetSellPrice(buyPrice, targetNetProfit, shares, feeRate, discount, minFee, assetType, tickSize = 0.05) {
+      const taxRate = TAX_RATES[assetType];
+      const buyAmount = buyPrice * shares;
+      const buyFee = calcFee(buyAmount, feeRate, discount, minFee);
+
+      const effectiveSellRate = feeRate * discount + taxRate;
+      const approxSellAmount = (buyAmount + buyFee + targetNetProfit) / Math.max(1e-9, 1.0 - effectiveSellRate);
+
+      const stepUnits = Math.max(1, Math.round(tickSize * 100));
+      let startCents = Math.max(1, Math.floor((approxSellAmount / shares) * 100) - 200);
+      let endCents = Math.max(startCents + 500, Math.floor((approxSellAmount / shares) * 100) + 200);
+
+      function netProfitAtCents(cents) {
+        const price = cents / 100.0;
+        const sellAmount = price * shares;
+        const sellFee = calcFee(sellAmount, feeRate, discount, minFee);
+        const tax = calcTax(sellAmount, assetType);
+        return (sellAmount - buyAmount) - (buyFee + sellFee + tax);
+      }
+
+      let chosenCents = null;
+      for (let c = startCents; c <= endCents; c += stepUnits) {
+        if (netProfitAtCents(c) >= targetNetProfit - 1e-9) {
+          chosenCents = c;
+          break;
+        }
+      }
+
+      if (chosenCents === null) {
+        let c = endCents + stepUnits;
+        while (netProfitAtCents(c) < targetNetProfit - 1e-9) {
+          c += stepUnits;
+        }
+        chosenCents = c;
+      }
+
+      const targetSellPrice = chosenCents / 100.0;
+      const sellAmount = targetSellPrice * shares;
+      const sellFee = calcFee(sellAmount, feeRate, discount, minFee);
+      const tax = calcTax(sellAmount, assetType);
+      const actualNetProfit = (sellAmount - buyAmount) - (buyFee + sellFee + tax);
+
+      const totalBuyOutlay = buyAmount + buyFee;
+      const netRoiPct = totalBuyOutlay ? (actualNetProfit / totalBuyOutlay) * 100 : 0;
+      const priceChangePct = buyPrice ? ((targetSellPrice - buyPrice) / buyPrice) * 100 : 0;
+
+      return {
+        buyAmount,
+        sellAmount,
+        buyFee,
+        sellFee,
+        tax,
+        totalCost: buyFee + sellFee + tax,
+        actualNetProfit,
+        netRoiPct,
+        priceChangePct,
+        targetSellPrice,
+      };
+    }
+
+    function renderResult(lines, highlightValue) {
+      const box = document.getElementById("resultBox");
+      const cls = highlightValue > 0 ? "pos" : highlightValue < 0 ? "neg" : "";
+      box.innerHTML = lines
+        .map((line, idx) => idx === lines.length - 1 && cls ? `<span class="${cls}">${line}</span>` : line)
+        .join("\n");
+    }
+
+    function clearInputs() {
+      document.getElementById("buyPrice").value = "";
+      document.getElementById("secondValue").value = "";
+      document.getElementById("resultBox").textContent = "";
+      document.getElementById("buyPrice").focus();
+    }
+
+    function closeApp() {
+      window.close();
+      document.getElementById("resultBox").textContent = "已結束（若瀏覽器阻擋自動關閉視窗，可直接關閉此分頁）。";
+    }
+
+    function calculate() {
+      const inputs = [
+        document.getElementById("buyPrice").value,
+        document.getElementById("secondValue").value,
+        document.getElementById("shares").value,
+        document.getElementById("discount").value,
+        document.getElementById("minFee").value,
+      ];
+
+      if (inputs.some((v) => v.trim().toLowerCase() === "done")) {
+        closeApp();
+        return;
+      }
+
+      const buyPrice = parseFloat(inputs[0].trim());
+      const secondVal = parseFloat(inputs[1].trim());
+      const shares = parseInt((inputs[2].trim() || "1000"), 10);
+      const discount = parseFloat((inputs[3].trim() || "0.6"));
+      const minFee = parseInt((inputs[4].trim() || "20"), 10);
+      const assetType = document.getElementById("assetType").value;
+      const feeRate = 0.001425;
+
+      if (Number.isNaN(buyPrice) || Number.isNaN(secondVal) || Number.isNaN(shares) || Number.isNaN(discount) || Number.isNaN(minFee)) {
+        alert("請輸入有效數字（或輸入 done 結束）。");
+        return;
+      }
+
+      if (buyPrice <= 0 || shares <= 0) {
+        alert("買入價與股數必須大於 0。");
+        return;
+      }
+
+      if (getMode() === "pnl") {
+        if (secondVal <= 0) {
+          alert("賣出價必須大於 0。");
+          return;
+        }
+        const res = calculateStockPnl(buyPrice, secondVal, shares, feeRate, discount, minFee, assetType);
+        const lines = [
+          `買進金額：${fmtNum(res.buyAmount)} 元（買進手續費：${fmtNum(res.buyFee, 0)} 元）`,
+          `賣出金額：${fmtNum(res.sellAmount)} 元（股價變動：${fmtSigned(res.priceChangePct)}%）`,
+          `帳面價差：${fmtSigned(res.grossPnl)} 元`,
+          `賣出手續費：${fmtNum(res.sellFee, 0)} 元｜賣出證交稅：${fmtNum(res.tax, 0)} 元`,
+          `交易成本合計：${fmtNum(res.totalCost, 0)} 元`,
+          `實際淨損益：${fmtSigned(res.netPnl)} 元（實際淨報酬率：${fmtSigned(res.netRoiPct)}%）`,
+        ];
+        renderResult(lines, res.netPnl);
+      } else {
+        const res = findTargetSellPrice(buyPrice, secondVal, shares, feeRate, discount, minFee, assetType);
+        const lines = [
+          `買進金額：${fmtNum(res.buyAmount)} 元（買進手續費：${fmtNum(res.buyFee, 0)} 元）`,
+          `建議賣出價：${fmtNum(res.targetSellPrice)} 元（股價需漲：${fmtSigned(res.priceChangePct)}%）`,
+          `賣出金額：${fmtNum(res.sellAmount)} 元`,
+          `賣出手續費：${fmtNum(res.sellFee, 0)} 元｜賣出證交稅：${fmtNum(res.tax, 0)} 元`,
+          `交易成本合計：${fmtNum(res.totalCost, 0)} 元`,
+          `預估實際淨賺：${fmtSigned(res.actualNetProfit)} 元（實際淨報酬率：${fmtSigned(res.netRoiPct)}%）`,
+        ];
+        renderResult(lines, res.actualNetProfit);
+      }
+    }
+
+    document.getElementById("formGrid").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        calculate();
+      }
+    });
+  </script>
+</body>
+</html>
